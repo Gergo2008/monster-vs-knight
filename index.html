@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lovag vs Szörny — Multiplayer</title>
+    <style>
+        :root{
+            --accent: #b388ff;
+            --neon: #9f7cff;
+            --glass: rgba(255,255,255,0.08);
+            --border: rgba(179,136,255,0.4);
+            --text: #eaeaff;
+            --bg-1: #111124;
+            --bg-2: #2b1f4a;
+            --accent-2: var(--accent);
+            --muted: rgba(234,234,255,0.14);
+            --danger: #ff6b8a;
+            --panel: var(--glass);
+        }
+
+        *{box-sizing:border-box}
+        html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;
+            background:
+              radial-gradient(700px 350px at 12% 8%, rgba(111,59,220,0.12), transparent 10%),
+              radial-gradient(500px 220px at 88% 90%, rgba(255,248,77,0.03), transparent 6%),
+              linear-gradient(180deg,var(--bg-1),var(--bg-2));
+            color: #efeaff; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;}
+
+        .container{display:flex;gap:28px;align-items:flex-start;justify-content:center;padding:28px; max-width:1260px;margin:0 auto}
+    .panel{
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.25));
+            border:1px solid rgba(255,255,255,0.04);
+            padding:20px;
+            border-radius:14px;
+            box-shadow: 0 12px 40px rgba(7,3,20,0.65), inset 0 1px 0 rgba(255,255,255,0.02);
+            width:460px;
+            backdrop-filter: blur(8px);
+        }
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.08)); border:1px solid rgba(255,255,255,0.06)}
+
+        .controls{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+        .menu-group{padding:14px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.20)); border:1px solid rgba(255,255,255,0.03)}
+        label{font-size:13px;color: #efeaff;display:block;margin-bottom:8px;font-weight:800}
+        select, input[type=range]{width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.04); background: rgba(0,0,0,0.32); color: #fff; font-size:15px}
+        select:focus, input[type=range]:focus{outline:2px solid rgba(255,248,77,0.12)}
+
+        button{
+            background: linear-gradient(90deg,var(--accent),var(--accent-2));
+            color:#10001a;
+            border:none;
+            padding:12px 18px;
+            border-radius:12px;
+            font-weight:900;
+            font-size:15px;
+            box-shadow: 0 10px 30px rgba(111,59,220,0.18), 0 0 20px rgba(255,248,77,0.03) inset;
+            cursor:pointer;
+        }
+        button.ghost{
+            background:transparent;
+            border:1px solid rgba(255,255,255,0.06);
+            color:#efeaff;
+            box-shadow:none;
+        }
+
+        .big{font-size:18px}
+
+        .board-wrap{
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06));
+            padding:18px;
+            border-radius:16px;
+            border:1px solid rgba(255,255,255,0.03);
+            box-shadow: 0 20px 60px rgba(3,1,10,0.7);
+        }
+
+        table#palya{border-collapse:collapse;margin:0 auto;box-shadow: 0 12px 36px rgba(0,0,0,0.6);}
+        #palya td{
+            width:64px;
+            height:64px;
+            border:1px solid rgba(0,0,0,0.06);
+            text-align:center;
+            vertical-align:middle;
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(240,240,250,0.02));
+            position:relative;
+            overflow:hidden;
+            transition: transform 140ms cubic-bezier(.2,.9,.2,1), background 120ms ease, box-shadow 120ms ease;
+            border-radius:10px;
+            margin:4px;
+        }
+        img{max-width:76%; transform:translateY(3px); filter: drop-shadow(0 6px 18px rgba(111,59,220,0.12));}
+        #overlay{
+            position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+            background:linear-gradient(180deg,#1a0726,#2a0b3c);
+            padding:20px;border:2px solid rgba(185,139,255,0.18);color:#fff;border-radius:12px;display:none;z-index:1000;
+            box-shadow: 0 18px 60px rgba(0,0,0,0.7);
+        }
+
+        .status{margin-top:12px;text-align:center;font-weight:900;color:var(--neon); font-size:15px;letter-spacing:0.6px}
+        .meta{font-size:13px;color:rgba(255,255,255,0.6)}
+
+        .turn-hero{box-shadow: 0 0 28px rgba(111,59,220,0.14), 0 0 32px rgba(255,248,77,0.06) inset}
+        .turn-monster{box-shadow: 0 0 28px rgba(111,59,220,0.14), 0 0 48px rgba(255,110,110,0.06) inset}
+
+        .danger{animation:blink 700ms infinite}
+        @keyframes blink{0%{filter:drop-shadow(0 0 12px rgba(255,107,138,0.95))}50%{filter:none}100%{filter:drop-shadow(0 0 12px rgba(255,107,138,0.95))}}
+
+        @media(max-width:1100px){
+            .container{flex-direction:column;align-items:center;padding:20px}
+            .panel{width:92%}
+            .panel.large{width:92%}
+            #palya td{width:48px;height:48px}
+            header{flex-direction:column;align-items:flex-start;gap:8px}
+        }
+    </style>
+</head>
+<body onload="start()">
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:30px">
+        <div class="board-wrap">
+            <table id="palya"></table>
+        </div>
+    </div>
+
+<div id="overlay"></div>
+
+<script>
+        const ROWS = 13, COLS = 13;
+        let lovagSor = 10, lovagOsz = 10;
+        let szornySor = 2, szornyOsz = 2;
+        let gyozelem = 0;
+        let paused = false;
+        let currentTurn = 'hero';
+        let gameOver = false;
+
+    let keyState = {};
+    let heroInterval = null;
+    let monsterInterval = null;
+    let monsterKeyState = {};
+    let monsterKeyInterval = null;
+
+    let cfg = {
+        monsterType: 'human',
+        mode: 'normal',
+        monsterSpeed: 120,
+        heroSpeed: 120
+    };
+
+        function start(){
+            const container = document.querySelector('.container'); if(container) container.style.visibility = '';
+            cfg.monsterType = 'human';
+
+            buildBoard();
+            placeInitialPieces();
+            hookControls();
+            currentTurn = 'hero';
+            gameOver = false;
+            paused = false;
+            updateStatus("Fuss: vezéreld WASD/nyilak — folyamatos lépések engedélyezve");
+
+            window.addEventListener('keydown', keyDown);
+            window.addEventListener('keyup', keyUp);
+
+            startMonsterLoop();
+        }
+
+        function stopGameLoops(){
+            window.removeEventListener('keydown', keyDown);
+            window.removeEventListener('keyup', keyUp);
+            if(heroInterval){ clearInterval(heroInterval); heroInterval = null; }
+            if(monsterInterval){ clearInterval(monsterInterval); monsterInterval = null; }
+            if(monsterKeyInterval){ clearInterval(monsterKeyInterval); monsterKeyInterval = null; }
+        }
+
+        function keyDown(e){
+            const k = e.key.toLowerCase();
+            if(['w','a','s','d'].includes(k)){
+                keyState[k] = true;
+                    const synced = Math.max(18, Math.min(120, Number(cfg.monsterSpeed) || 80));
+                if(!heroInterval) heroInterval = setInterval(heroAutoMove, synced);
+                e.preventDefault();
+                return;
+            }
+            if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
+                const monsterType = cfg.monsterType || 'human';
+                if(monsterType === 'human'){
+                    monsterKeyState[k] = true;
+                    if(!monsterKeyInterval) monsterKeyInterval = setInterval(monsterAutoMove, Math.max(18, Math.min(120, Number(cfg.monsterSpeed) || 80)));
+                    e.preventDefault();
+                }
+                return;
+            }
+        }
+        function keyUp(e){
+            const k = e.key.toLowerCase();
+            if(['w','a','s','d'].includes(k)){
+                if(keyState[k]) delete keyState[k];
+                if(Object.keys(keyState).length === 0 && heroInterval){ clearInterval(heroInterval); heroInterval = null; }
+            }
+            if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
+                if(monsterKeyState[k]) delete monsterKeyState[k];
+                if(Object.keys(monsterKeyState).length === 0 && monsterKeyInterval){ clearInterval(monsterKeyInterval); monsterKeyInterval = null; }
+            }
+        }
+
+        function heroAutoMove(){
+            if(gameOver || paused) return;
+            let dr = 0, dc = 0;
+            if(keyState['w'] || keyState['arrowup']) dr = -1;
+            if(keyState['s'] || keyState['arrowdown']) dr = 1;
+            if(keyState['a'] || keyState['arrowleft']) dc = -1;
+            if(keyState['d'] || keyState['arrowright']) dc = 1;
+            if(dr===0 && dc===0) return;
+
+            let nr = lovagSor + dr;
+            let nc = lovagOsz + dc;
+            if(nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return;
+
+            const prevMode = cfg.mode || '';
+            if(prevMode === 'horiz' && nr !== lovagSor){ return; }
+            if(prevMode === 'vert' && nc !== lovagOsz){ return; }
+
+            const target = document.getElementById(`${nr}x${nc}`);
+            if(target && target.innerHTML.includes('szorny')){
+                showOverlay("Elkapott a szörny! Új játék indul...", true);
+                resetGame();
+                return;
+            }
+
+            moveHeroTo(nr,nc);
+        }
+
+        function monsterAutoMove(){
+            if(gameOver || paused) return;
+            let dr = 0, dc = 0;
+            if(monsterKeyState['arrowup']) dr = -1;
+            if(monsterKeyState['arrowdown']) dr = 1;
+            if(monsterKeyState['arrowleft']) dc = -1;
+            if(monsterKeyState['arrowright']) dc = 1;
+            if(dr===0 && dc===0) return;
+
+            let nr = szornySor + dr;
+            let nc = szornyOsz + dc;
+            if(nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return;
+
+            const target = document.getElementById(`${nr}x${nc}`);
+            if(target && target.innerHTML.includes('lovag')){
+                clearCell(szornySor, szornyOsz);
+                szornySor = nr; szornyOsz = nc;
+                setCell(szornySor, szornyOsz, "szorny.png", "szorny");
+                checkCollision();
+                return;
+            }
+
+            clearCell(szornySor, szornyOsz);
+            szornySor = nr; szornyOsz = nc;
+            setCell(szornySor, szornyOsz, "szorny.png", "szorny");
+            checkCollision();
+        }
+
+        function startMonsterLoop(){
+            if(monsterInterval) clearInterval(monsterInterval);
+            const monsterType = cfg.monsterType || 'human';
+            if(monsterType !== 'ai') return;
+            const delay = Math.max(40, Math.min(160, Number(cfg.monsterSpeed) || 120));
+            monsterInterval = setInterval(()=>{ if(!gameOver && !paused) monsterAIMove(); }, delay);
+        }
+
+        function buildBoard(){
+            let html = "";
+            for(let r=0;r<ROWS;r++){
+                html += "<tr>";
+                for(let c=0;c<COLS;c++){
+                    html += `<td id="${r}x${c}" data-r="${r}" data-c="${c}"></td>`;
+                }
+                html += "</tr>";
+            }
+            document.getElementById("palya").innerHTML = html;
+        }
+
+        function placeInitialPieces(){
+            for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) clearCell(r,c);
+            setCell(lovagSor, lovagOsz,"lovag.png","lovag");
+            do {
+                szornySor = Math.floor(Math.random()*ROWS);
+                szornyOsz = Math.floor(Math.random()*COLS);
+            } while(szornySor===lovagSor && szornyOsz===lovagOsz);
+            setCell(szornySor, szornyOsz,"szorny.png","szorny");
+        }
+
+        function setCell(r,c,src,cls){
+            const el = document.getElementById(`${r}x${c}`);
+            if(!el) return;
+            el.innerHTML = `<img src="${src}" class="${cls}" alt="${cls}">`;
+        }
+        function clearCell(r,c){ const el=document.getElementById(`${r}x${c}`); if(el) el.innerHTML=""; }
+
+        function hookControls(){
+            document.getElementById("palya").onclick = (ev)=>{
+                if(gameOver || paused) return;
+                const td = ev.target.closest("td");
+                if(!td) return;
+                const r = Number(td.dataset.r), c = Number(td.dataset.c);
+                const monsterType = cfg.monsterType;
+
+                if(currentTurn === 'hero'){
+                            heroTryMove(r,c);
+                    return;
+                }
+                if(currentTurn === 'monster' && monsterType === 'human'){
+                    monsterTryMove(r,c);
+                    return;
+                }
+            };
+        }
+
+        function heroTryMove(r,c){
+            if(gameOver || paused) return;
+            if(currentTurn !== 'hero'){ updateStatus("Várj — a másik játékos köre"); return; }
+            if(r<0||r>=ROWS||c<0||c>=COLS) return;
+            let dr = r - lovagSor, dc = c - lovagOsz;
+            const mode = cfg.mode || '';
+            if(mode === 'horiz'){
+                if(!(dr === 0 && Math.abs(dc) === 1)){
+                    updateStatus("Csak egy szomszédos mezőre lehet lépni (horiz)!");
+                    return;
+                }
+            } else if(mode === 'vert'){
+                if(!(dc === 0 && Math.abs(dr) === 1)){
+                    updateStatus("Csak egy szomszédos mezőre lehet lépni (vert)!");
+                    return;
+                }
+            } else {
+                if(Math.max(Math.abs(dr), Math.abs(dc)) !== 1 || (dr===0 && dc===0)){
+                    updateStatus("Csak egy szomszédos (beleértve átlós) mezőre lehet lépni!");
+                    return;
+                }
+            }
+
+            const target = document.getElementById(`${r}x${c}`);
+            if(target && target.innerHTML.includes('szorny')){
+                showOverlay("Elkapott a szörny! Új játék indul...", true);
+                resetGame();
+                return;
+            }
+
+            moveHeroTo(r,c);
+
+            currentTurn = 'monster';
+            updateStatus("Kör: SZÖRNY — most ő lép");
+
+            const monsterType = cfg.monsterType;
+            if(monsterType === "ai"){
+                const delay = Number(cfg.monsterSpeed || 120);
+                    setTimeout(()=>{ if(!gameOver && currentTurn==='monster') monsterAIMove(); }, Math.max(40, delay));
+            }
+        }
+
+        function monsterTryMove(r,c){
+            if(gameOver || paused) return;
+            if(currentTurn !== 'monster'){ updateStatus("Várj — a másik játékos köre"); return; }
+            if(r<0||r>=ROWS||c<0||c>=COLS) return;
+            let dr = r - szornySor, dc = c - szornyOsz;
+            const mode = cfg.mode || '';
+            if(mode === 'horiz'){
+                if(!(dr === 0 && Math.abs(dc) === 1)){ updateStatus("A szörny csak egy szomszédos mezőre léphet (horiz)!"); return; }
+            } else if(mode === 'vert'){
+                if(!(dc === 0 && Math.abs(dr) === 1)){ updateStatus("A szörny csak egy szomszédos mezőre léphet (vert)!"); return; }
+            } else {
+                if(Math.max(Math.abs(dr), Math.abs(dc)) !== 1 || (dr===0 && dc===0)){ updateStatus("A szörny csak egy szomszédos (beleértve átlós) mezőre léphet!"); return; }
+            }
+
+            const nr = szornySor + dr, nc = szornyOsz + dc;
+            if(nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) { updateStatus("Nem lehet kimenni a pályáról"); return; }
+
+            const target = document.getElementById(`${r}x${c}`);
+            if(target && target.innerHTML.includes('lovag')){
+                szornySor = r; szornyOsz = c;
+                clearCell(szornySor, szornyOsz);
+                setCell(szornySor, szornyOsz,"szorny.png","szorny");
+                checkCollision();
+                return;
+            }
+
+            clearCell(szornySor, szornyOsz);
+            szornySor = r; szornyOsz = c;
+            setCell(szornySor, szornyOsz,"szorny.png","szorny");
+            checkCollision();
+
+            if(!gameOver){
+                currentTurn = 'hero';
+                updateStatus("Kör: LOVAG — kattints egy mezőre");
+            }
+        }
+
+        function moveHeroTo(r,c){
+            clearCell(lovagSor, lovagOsz);
+            lovagSor = r; lovagOsz = c;
+            setCell(lovagSor, lovagOsz,"lovag.png","lovag");
+            checkCollision();
+        }
+
+        function placeNewMonster(){
+            let r,c;
+            do {
+                r = Math.floor(Math.random()*ROWS);
+                c = Math.floor(Math.random()*COLS);
+            } while((r===lovagSor && c===lovagOsz) || document.getElementById(`${r}x${c}`).innerHTML!="");
+            szornySor = r; szornyOsz = c;
+            setCell(szornySor, szornyOsz,"szorny.png","szorny");
+        }
+
+        function monsterAIMove(){
+            if(gameOver) return;
+            if(currentTurn !== 'monster') return;
+
+            clearCell(szornySor, szornyOsz);
+            let dr = lovagSor - szornySor;
+            let dc = lovagOsz - szornyOsz;
+            const mode = cfg.mode || '';
+            let stepR = 0, stepC = 0;
+            if(mode === 'horiz'){
+                stepC = Math.sign(dc);
+                if(stepC === 0) stepR = Math.sign(dr);
+            } else {
+                stepR = Math.sign(dr);
+                stepC = Math.sign(dc);
+            }
+            const nr = szornySor + stepR, nc = szornyOsz + stepC;
+            if(nr < 0 || nr >= ROWS) stepR = 0;
+            if(nc < 0 || nc >= COLS) stepC = 0;
+            szornySor += stepR; szornyOsz += stepC;
+            if(szornySor<0) szornySor=0; if(szornySor>=ROWS) szornySor=ROWS-1;
+            if(szornyOsz<0) szornyOsz=0; if(szornyOsz>=COLS) szornyOsz=COLS-1;
+            setCell(szornySor, szornyOsz,"szorny.png","szorny");
+            checkCollision();
+
+            if(!gameOver){
+                currentTurn = 'hero';
+                updateStatus("Kör: LOVAG — kattints egy mezőre");
+            }
+        }
+
+        function checkCollision(){
+            if(lovagSor===szornySor && lovagOsz===szornyOsz){
+                showOverlay("Elkapott a szörny! Új játék indul...", true);
+                resetGame();
+                return;
+            }
+        }
+
+        function showOverlay(msg, danger=false){
+            const o = document.getElementById("overlay");
+            o.textContent = msg;
+            o.style.display = "block";
+            o.className = danger? "danger":"";
+            setTimeout(()=>{ o.style.display="none"; }, 1800);
+        }
+
+        function updateStatus(txt){
+            const s = document.getElementById("status"); if(s) s.textContent = "Állapot: "+txt;
+        }
+
+        function resetGame(){
+            for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) clearCell(r,c);
+            lovagSor = Math.min(ROWS-3,10); lovagOsz = Math.min(COLS-3,10);
+            gyozelem = 0;
+            placeInitialPieces();
+            currentTurn = 'hero';
+            gameOver = false;
+            paused = false;
+            stopGameLoops();
+            start();
+            const pb = document.getElementById("pauseBtn"); if(pb) pb.textContent = "Pause";
+            updateStatus("Új játék indítva — LOVAG kezd");
+        }
+
+        function pauseToggle(forcePause){
+            if(typeof forcePause === "boolean") paused = forcePause;
+            else paused = !paused;
+            const pb = document.getElementById("pauseBtn"); if(pb) pb.textContent = paused? "Resume":"Pause";
+            updateStatus(paused? "Szünet":"Fut");
+        }
+
+        window.onblur = ()=> { paused = true; updateStatus("Szünet (ablak kiesett)"); };
+        window.onfocus = ()=> { if(!gameOver) { paused = false; updateStatus(currentTurn === 'hero' ? "Kör: LOVAG" : "Kör: SZÖRNY"); } };
+
+    </script>
+</body>
+</html>
